@@ -1,4 +1,8 @@
 import unittest
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
 from check_srt import validate
 
 class SubtitleTests(unittest.TestCase):
@@ -18,6 +22,28 @@ class SubtitleTests(unittest.TestCase):
         self.assertTrue(validate('1\n00:00:00,000 --> 00:00:01,000'))
     def test_crlf(self):
         self.assertEqual(validate('1\r\n00:00:00,000 --> 00:00:01,000\r\nHello'), [])
+
+    def test_multiple_blank_lines(self):
+        self.assertEqual(validate('1\n00:00:00,000 --> 00:00:01,000\nHello\n\n\n  \n2\n00:00:01,000 --> 00:00:02,000\nWorld'), [])
+    def test_cr_only(self):
+        self.assertEqual(validate('1\r00:00:00,000 --> 00:00:01,000\rHello'), [])
+    def test_bom_and_multilingual_text(self):
+        self.assertEqual(validate('\ufeff1\n00:00:00,000 --> 00:00:01,000\nSelamat datang! வணக்கம்'), [])
+    def test_non_ascii_timestamp(self):
+        self.assertTrue(validate('1\n00:00:00,٠٠٠ --> 00:00:01,000\nHello'))
+    def test_invalid_cue_does_not_cascade(self):
+        self.assertEqual(validate('1\n00:00:09,000 --> 00:00:08,000\nBad\n\n2\n00:00:01,000 --> 00:00:02,000\nGood'), ['Cue 1: end must follow start'])
+    def test_cli_exit_codes(self):
+        script = Path(__file__).with_name('check_srt.py')
+        with tempfile.TemporaryDirectory() as tmp:
+            file = Path(tmp) / 'sample.srt'
+            for text, expected in [('1\n00:00:00,000 --> 00:00:01,000\nHello', 0), ('invalid', 1)]:
+                file.write_text(text, encoding='utf-8')
+                result = subprocess.run([sys.executable, str(script), str(file)], capture_output=True)
+                self.assertEqual(result.returncode, expected)
+            file.unlink()
+            result = subprocess.run([sys.executable, str(script), str(file)], capture_output=True)
+            self.assertEqual(result.returncode, 2)
 
 if __name__ == '__main__':
     unittest.main()
