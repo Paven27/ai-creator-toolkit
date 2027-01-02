@@ -18,6 +18,28 @@ class SubtitleTests(unittest.TestCase):
         self.assertTrue(validate('1\n00:00:02,000 --> 00:00:01,000\nHello'))
     def test_overlap(self):
         self.assertTrue(validate('1\n00:00:00,000 --> 00:00:02,000\nHello\n\n2\n00:00:01,000 --> 00:00:03,000\nWorld'))
+    def test_intentional_overlap_allowed(self):
+        text = '1\n00:00:00,000 --> 00:00:03,000\nHello\n\n2\n00:00:02,000 --> 00:00:04,000\nWorld'
+        self.assertTrue(validate(text))
+        self.assertEqual(validate(text, allow_overlaps=True), [])
+
+    def test_allow_overlaps_still_checks_order(self):
+        text = '1\n00:00:02,000 --> 00:00:03,000\nHello\n\n2\n00:00:01,000 --> 00:00:04,000\nWorld'
+        self.assertIn('Cue 2: starts before the preceding cue',
+                      validate(text, allow_overlaps=True))
+
+    def test_allow_overlaps_still_checks_reversed_times(self):
+        self.assertTrue(validate('1\n00:00:02,000 --> 00:00:01,000\nHello',
+                                 allow_overlaps=True))
+
+    def test_cli_allow_overlaps(self):
+        script = Path(__file__).with_name('check_srt.py')
+        with tempfile.TemporaryDirectory() as tmp:
+            file = Path(tmp) / 'overlap.srt'
+            file.write_text('1\n00:00:00,000 --> 00:00:03,000\nHello\n\n2\n00:00:02,000 --> 00:00:04,000\nWorld', encoding='utf-8')
+            self.assertEqual(subprocess.run([sys.executable, str(script), str(file)], capture_output=True).returncode, 1)
+            self.assertEqual(subprocess.run([sys.executable, str(script), '--allow-overlaps', str(file)], capture_output=True).returncode, 0)
+
     def test_missing_text(self):
         self.assertTrue(validate('1\n00:00:00,000 --> 00:00:01,000'))
     def test_crlf(self):

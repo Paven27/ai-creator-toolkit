@@ -15,7 +15,7 @@ Replace the example path with your own UTF-8 subtitle file. Exit codes: 0 = no c
 
 ## Checks
 
-Sequential cue numbering, timestamp syntax, missing text, reversed timing and overlapping cues. Overlaps can be intentional in some workflows. This is a basic validator, not a complete SRT parser, audio accuracy checker or automatic repair tool. Nonstandard positioning extensions are not supported. Blank-line separators, Windows and classic Mac line endings, and UTF-8 subtitle text in multiple languages are supported. Timestamp digits must use ASCII 0–9.
+Sequential cue numbering, timestamp syntax, missing text, reversed timing and overlapping cues. Overlaps can be intentional in some workflows. To allow intentional overlaps (for example, simultaneous bilingual subtitles), run `python check_srt.py --allow-overlaps your-subtitles.srt`. Chronological cue start order and all other checks still apply. This is a basic validator, not a complete SRT parser, audio accuracy checker or automatic repair tool. Nonstandard positioning extensions are not supported. Blank-line separators, Windows and classic Mac line endings, and UTF-8 subtitle text in multiple languages are supported. Timestamp digits must use ASCII 0–9.
 
 ## Test coverage
 
