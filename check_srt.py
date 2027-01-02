@@ -1,5 +1,7 @@
 """Validate common SubRip subtitle formatting and timing errors."""
 import argparse
+import json
+import sys
 import re
 from pathlib import Path
 
@@ -42,17 +44,39 @@ def validate(text, *, allow_overlaps=False):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('file', type=Path)
+    parser.add_argument('files', type=Path, nargs='+', help='One or more UTF-8 SRT files.')
+    parser.add_argument('--json', action='store_true',
+                        help='Emit a machine-readable report instead of text.')
     parser.add_argument('--allow-overlaps', action='store_true',
                         help='Accept overlapping cues, but still check chronological start order.')
     args = parser.parse_args()
-    try:
-        errors = validate(args.file.read_text(encoding='utf-8-sig'),
-                          allow_overlaps=args.allow_overlaps)
-    except (OSError, UnicodeError) as exc:
-        parser.exit(2, f'Cannot read subtitle file: {exc}\n')
-    print('\n'.join(errors) if errors else 'No checked errors found.')
-    return int(bool(errors))
+    results = []
+    status = 0
+    for file in args.files:
+        try:
+            errors = validate(file.read_text(encoding='utf-8-sig'),
+                              allow_overlaps=args.allow_overlaps)
+        except (OSError, UnicodeError) as exc:
+            results.append({'file': str(file), 'status': 'unreadable',
+                            'errors': [str(exc)]})
+            status = 2
+            continue
+        results.append({'file': str(file), 'status': 'invalid' if errors else 'valid',
+                        'errors': errors})
+        if errors:
+            status = max(status, 1)
+    if args.json:
+        print(json.dumps({'files': results, 'exit_code': status}, indent=2))
+    else:
+        for result in results:
+            if len(results) > 1:
+                print(f"--- {result['file']} ---")
+            if result['status'] == 'unreadable':
+                print(f"Cannot read subtitle file: {result['errors'][0]}", file=sys.stderr)
+            else:
+                print('\n'.join(result['errors']) if result['errors']
+                      else 'No checked errors found.')
+    return status
 
 if __name__ == '__main__':
     raise SystemExit(main())

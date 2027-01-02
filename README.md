@@ -11,7 +11,16 @@ python check_srt.py examples/sample.srt
 python -m unittest -v
 ```
 
-Replace the example path with your own UTF-8 subtitle file. Exit codes: 0 = no checked errors; 1 = validation errors; 2 = file or argument error.
+Replace the example path with your own UTF-8 subtitle file. You can check several language versions in one command:
+
+```sh
+python check_srt.py english.srt malay.srt tamil.srt
+python check_srt.py --json english.srt malay.srt tamil.srt
+```
+
+The JSON report includes a status and list of errors for each file plus an overall exit code. This makes it suitable for automated pre-export checks. Paths are included; caption text is not. Everything runs locally, with no network or external dependencies. An unreadable file does not stop the remainder of the batch.
+
+Exit codes: 0 = all checked files pass; 1 = one or more fail validation; 2 = at least one file cannot be read or arguments are invalid.
 
 ## Checks
 
@@ -19,7 +28,7 @@ Sequential cue numbering, timestamp syntax, missing text, reversed timing and ov
 
 ## Test coverage
 
-The regression suite covers valid files, invalid timestamps, cue numbering, missing captions, overlaps, reversed times, multiple blank separators, newline formats, UTF-8 multilingual text and command-line exit codes. Run the tests with `python -m unittest -v`.
+The regression suite covers valid files, invalid timestamps, cue numbering, missing captions, overlaps, reversed times, multiple blank separators, newline formats, UTF-8 multilingual text and command-line exit codes, batch reports and continuation after unreadable files. Run the tests with `python -m unittest -v`.
 
 ## Bahasa Melayu
 

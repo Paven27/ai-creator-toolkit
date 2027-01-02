@@ -1,4 +1,5 @@
 import unittest
+import json
 import subprocess
 import sys
 import tempfile
@@ -55,6 +56,56 @@ class SubtitleTests(unittest.TestCase):
         self.assertTrue(validate('1\n00:00:00,٠٠٠ --> 00:00:01,000\nHello'))
     def test_invalid_cue_does_not_cascade(self):
         self.assertEqual(validate('1\n00:00:09,000 --> 00:00:08,000\nBad\n\n2\n00:00:01,000 --> 00:00:02,000\nGood'), ['Cue 1: end must follow start'])
+    def test_batch_json_mixed_results(self):
+        script = Path(__file__).with_name('check_srt.py')
+        with tempfile.TemporaryDirectory() as tmp:
+            good = Path(tmp) / 'valid Tamil வணக்கம்.srt'
+            bad = Path(tmp) / 'invalid.srt'
+            good.write_text('1\n00:00:00,000 --> 00:00:01,000\nHello', encoding='utf-8')
+            bad.write_text('invalid', encoding='utf-8')
+            result = subprocess.run([sys.executable, str(script), '--json', str(good), str(bad)], capture_output=True)
+            self.assertEqual(result.returncode, 1)
+            report = json.loads(result.stdout)
+            self.assertEqual(report['exit_code'], 1)
+            self.assertEqual([x['status'] for x in report['files']], ['valid', 'invalid'])
+            self.assertEqual(report['files'][0]['file'], str(good))
+            self.assertEqual(report['files'][0]['errors'], [])
+            self.assertTrue(report['files'][1]['errors'])
+
+    def test_batch_continues_after_unreadable_file(self):
+        script = Path(__file__).with_name('check_srt.py')
+        with tempfile.TemporaryDirectory() as tmp:
+            missing = Path(tmp) / 'missing.srt'
+            good = Path(tmp) / 'valid.srt'
+            good.write_text('1\n00:00:00,000 --> 00:00:01,000\nHello', encoding='utf-8')
+            result = subprocess.run([sys.executable, str(script), '--json', str(missing), str(good)], capture_output=True)
+            self.assertEqual(result.returncode, 2)
+            report = json.loads(result.stdout)
+            self.assertEqual([x['status'] for x in report['files']], ['unreadable', 'valid'])
+
+    def test_batch_text_identifies_files(self):
+        script = Path(__file__).with_name('check_srt.py')
+        with tempfile.TemporaryDirectory() as tmp:
+            a = Path(tmp) / 'a.srt'
+            b = Path(tmp) / 'b.srt'
+            a.write_text('1\n00:00:00,000 --> 00:00:01,000\nHello', encoding='utf-8')
+            b.write_text('invalid', encoding='utf-8')
+            result = subprocess.run([sys.executable, str(script), str(a), str(b)], capture_output=True, text=True)
+            self.assertEqual(result.returncode, 1)
+            self.assertIn('a.srt', result.stdout)
+            self.assertIn('b.srt', result.stdout)
+
+    def test_batch_all_valid(self):
+        script = Path(__file__).with_name('check_srt.py')
+        with tempfile.TemporaryDirectory() as tmp:
+            a = Path(tmp) / 'a.srt'
+            b = Path(tmp) / 'b.srt'
+            for file in (a, b):
+                file.write_text('1\n00:00:00,000 --> 00:00:01,000\nHello', encoding='utf-8')
+            result = subprocess.run([sys.executable, str(script), '--json', str(a), str(b)], capture_output=True)
+            self.assertEqual(result.returncode, 0)
+            self.assertEqual(json.loads(result.stdout)['exit_code'], 0)
+
     def test_cli_exit_codes(self):
         script = Path(__file__).with_name('check_srt.py')
         with tempfile.TemporaryDirectory() as tmp:
